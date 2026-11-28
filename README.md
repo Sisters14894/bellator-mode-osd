@@ -51,6 +51,72 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 powershell -ExecutionPolicy Bypass -File uninstall.ps1
 ```
 
+## 开机自启动
+
+`install.ps1` 已经自动装好，这一节说明它到底写了什么、怎么手动配置、怎么验证、怎么关掉。
+
+### 它做了什么
+
+在**启动文件夹**写一个 189 字节的 `BellatorModeOsd.vbs`：
+
+```
+%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\BellatorModeOsd.vbs
+```
+
+内容是一行：
+
+```vbs
+CreateObject("WScript.Shell").Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""%LOCALAPPDATA%\BellatorModeOsd\Show-ModeToast.ps1""", 0, False
+```
+
+**为什么用 `.vbs` 而不是快捷方式**：`Run` 的第二个参数 `0` 表示隐藏窗口，脚本冷启动时
+不会闪一下黑色控制台。如果把 `.lnk` 直接指向 `powershell.exe`，每次开机都会有一瞬间的
+黑框闪过。
+
+### 手动安装（不想跑 install.ps1 时）
+
+```powershell
+# 1) 复制脚本到用户目录
+$target = Join-Path $env:LOCALAPPDATA 'BellatorModeOsd'
+New-Item -ItemType Directory -Force $target | Out-Null
+Copy-Item .\src\*.ps1 $target
+
+# 2) 写启动项
+$vbs  = Join-Path ([Environment]::GetFolderPath('Startup')) 'BellatorModeOsd.vbs'
+$line = 'CreateObject("WScript.Shell").Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""' +
+        (Join-Path $target 'Show-ModeToast.ps1') + '""", 0, False'
+Set-Content -Path $vbs -Value $line -Encoding ASCII
+
+# 3) 立刻启动一次，不用等重启
+Start-Process wscript.exe -ArgumentList "`"$vbs`""
+```
+
+要开机就生效，也可以直接把 `BellatorModeOsd.vbs` 拖进
+`shell:startup`（Win+R 输入即可打开该文件夹）。
+
+### 验证是否生效
+
+```powershell
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
+    Where-Object { $_.CommandLine -like '*Show-ModeToast.ps1*' } |
+    Select-Object ProcessId, CommandLine
+```
+
+更靠谱的做法是**模拟一次开机**：先把进程杀掉，再双击（或用 `wscript.exe` 执行）那个 vbs，
+看进程能不能自己回来、`mode-toast.log` 里有没有新的 `watcher started`。
+本仓库就是这么验的。
+
+### 关掉
+
+- 临时关闭：任务管理器 → **启动应用** → 找到 `BellatorModeOsd` → 禁用
+- 彻底移除：删掉启动文件夹里的 `BellatorModeOsd.vbs`，或直接跑 `uninstall.ps1`
+
+### 为什么不写注册表、不装服务
+
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 同样能做，但启动文件夹更直白——
+看得见、找得到、删得干净。本工具也不需要管理员权限和常驻服务：它只是在当前用户会话里
+订阅一条 WMI 事件，登录后跑着就够。
+
 ## 直接运行
 
 ```powershell
