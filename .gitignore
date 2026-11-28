@@ -1,0 +1,14 @@
+# 运行产物
+logs/
+shots/
+*.log
+mode-toast.log
+
+# 本地预览
+preview-local.png
+preview-*.png
+
+# 编辑器
+.vscode/
+.idea/
+*.user
