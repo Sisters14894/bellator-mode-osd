@@ -1,6 +1,6 @@
 # Bellator Mode OSD
 
-给**来酷斗战者（Lecoo Bellator / Lenovo GamingControlCenter）**做的性能模式提示条。
+给**来酷斗战者（Lecoo Bellator / Lenovo GamingControlCenter**做的性能模式提示条。
 
 按 `Fn+Q` 切换性能模式时，屏幕下方会弹出 2 秒的小提示条，告诉你现在是**安静 / 均衡 / 野兽 / 斗战**哪一档。
 
